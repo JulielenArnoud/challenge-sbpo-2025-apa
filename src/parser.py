@@ -23,11 +23,11 @@ def carregar_instancia(caminho_arquivo):
 
 if __name__ == "__main__":
     # Teste rápido de leitura
-    caminho_exemplo = "data/instance_0001.txt"
+    caminho_exemplo = "datasets/a/instance_0001.txt"
 
     if os.path.exists(caminho_exemplo):
         instancia = carregar_instancia(caminho_exemplo)
         print(f"Instância carregada com sucesso! Total de linhas: {len(instancia)}")
         print("Exemplo (primeira linha):", instancia[0])
     else:
-        print(f"Aviso: Coloca o arquivo 'instance_0001.txt' dentro da pasta 'data/' para testar.")
+        print(f"Aviso: Coloca o arquivo 'instance_0001.txt' dentro da pasta 'datasets/a/' para testar.")
