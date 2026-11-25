@@ -323,3 +323,4 @@ if __name__ == "__main__":
     ratio, picked, chosen = answer
     save(sys.argv[2], picked, chosen)
     print("Itens por corredor:", round(ratio, 4))
+    
