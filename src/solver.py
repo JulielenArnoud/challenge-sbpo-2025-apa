@@ -1,142 +1,183 @@
-"""
-Solver simples (heurística gulosa + busca local) para o Wave Order Picking.
+# Solver do Wave Order Picking.
+# Escolhe alguns corredores, pega os pedidos que cabem neles
+# e vê quanto dá de itens por corredor. Testa com mais corredores
+# e fica com a melhor. No final tenta tirar corredores que sobram.
+#
+# Uso:
+#   python src/solver.py datasets/a/instance_0001.txt solucoes/a/instance_0001.txt
+#   python src/solver.py <instancia> <saida> <segundos>     (padrão: 10 segundos)
 
-Ideia em uma frase: escolher um conjunto de corredores e, com ele, pegar o
-máximo de itens possível; depois tentar tirar corredores para a razão
-(itens coletados / corredores visitados) subir.
-
-Uso:
-    python src/solver.py datasets/a/instance_0001.txt solucoes/a/instance_0001.txt
-    python src/solver.py <instancia> <saida> [segundos]      (padrão: 10 s)
-"""
 import os
 import sys
 import time
 
 
-def ler_instancia(caminho):
-    linhas = open(caminho).read().split("\n")
-    o, i, a = map(int, linhas[0].split())
+def ler_instancia(arquivo):
+    """Lê o arquivo. Cada pedido e cada corredor vira um dicionário {item: quantidade}."""
+    linhas = open(arquivo).read().split("\n")
+    n_pedidos, n_itens, n_corredores = map(int, linhas[0].split())
 
-    def ler_linha(txt):
-        n = list(map(int, txt.split()))
-        return {n[1 + 2 * k]: n[2 + 2 * k] for k in range(n[0])}
+    def ler_linha(texto):
+        numeros = list(map(int, texto.split()))
+        dic = {}
+        for i in range(numeros[0]):
+            item = numeros[1 + 2 * i]
+            qtd = numeros[2 + 2 * i]
+            dic[item] = qtd
+        return dic
 
-    pedidos = [ler_linha(linhas[1 + j]) for j in range(o)]
-    corredores = [ler_linha(linhas[1 + o + j]) for j in range(a)]
-    lb, ub = map(int, linhas[1 + o + a].split())
-    return pedidos, corredores, lb, ub
+    pedidos = []
+    for i in range(n_pedidos):
+        pedidos.append(ler_linha(linhas[1 + i]))
+
+    corredores = []
+    for i in range(n_corredores):
+        corredores.append(ler_linha(linhas[1 + n_pedidos + i]))
+
+    minimo, maximo = map(int, linhas[1 + n_pedidos + n_corredores].split())
+    return pedidos, corredores, minimo, maximo
 
 
-def escolher_pedidos(corredores_escolhidos, pedidos, ordem, corredores, ub):
-    """Dado um conjunto de corredores, pega pedidos (maiores primeiro) enquanto couber."""
+def estoque_dos(corredores, lista):
+    """Soma o estoque dos corredores da lista."""
     estoque = {}
-    for c in corredores_escolhidos:
+    for c in lista:
         for item, qtd in corredores[c].items():
             estoque[item] = estoque.get(item, 0) + qtd
+    return estoque
 
-    escolhidos, total = [], 0
+
+def escolher_pedidos(pedidos, corredores, lista, ordem, maximo):
+    """Com esses corredores, pega os pedidos que couberem (sem passar do máximo)."""
+    estoque = estoque_dos(corredores, lista)
+    escolhidos = []
+    total = 0
     for p in ordem:
-        ped = pedidos[p]
-        tam = sum(ped.values())
-        if total + tam > ub:
+        tamanho = sum(pedidos[p].values())
+        if total + tamanho > maximo:
             continue
-        if all(estoque.get(item, 0) >= qtd for item, qtd in ped.items()):
-            for item, qtd in ped.items():
+        cabe = True
+        for item, qtd in pedidos[p].items():
+            if estoque.get(item, 0) < qtd:
+                cabe = False
+                break
+        if cabe:
+            for item, qtd in pedidos[p].items():
                 estoque[item] -= qtd
             escolhidos.append(p)
-            total += tam
+            total += tamanho
     return escolhidos, total
 
 
-def corredores_necessarios(escolhidos, corredores_escolhidos, pedidos, corredores):
-    """Tira corredores que não fazem falta para atender os pedidos escolhidos."""
-    falta = {}
+def tirar_corredores_sobrando(pedidos, corredores, lista, escolhidos):
+    """Tira os corredores que não fazem falta para os pedidos escolhidos."""
+    precisa = {}
     for p in escolhidos:
         for item, qtd in pedidos[p].items():
-            falta[item] = falta.get(item, 0) + qtd
-    estoque = {}
-    for c in corredores_escolhidos:
-        for item, qtd in corredores[c].items():
-            estoque[item] = estoque.get(item, 0) + qtd
+            precisa[item] = precisa.get(item, 0) + qtd
 
-    mantidos = list(corredores_escolhidos)
+    estoque = estoque_dos(corredores, lista)
+    ficam = list(lista)
     # tenta tirar primeiro os corredores com menos itens
-    for c in sorted(corredores_escolhidos, key=lambda c: sum(corredores[c].values())):
-        if len(mantidos) == 1:
+    for c in sorted(lista, key=lambda c: sum(corredores[c].values())):
+        if len(ficam) == 1:
             break
-        if all(estoque.get(item, 0) - q >= falta.get(item, 0) for item, q in corredores[c].items()
-               if item in falta):
-            for item, q in corredores[c].items():
-                estoque[item] -= q
-            mantidos.remove(c)
-    return mantidos
+        pode_tirar = True
+        for item, qtd in corredores[c].items():
+            if estoque[item] - qtd < precisa.get(item, 0):
+                pode_tirar = False
+                break
+        if pode_tirar:
+            for item, qtd in corredores[c].items():
+                estoque[item] -= qtd
+            ficam.remove(c)
+    return ficam
 
 
-def resolver(caminho, limite_s=10):
+def avaliar(pedidos, corredores, lista, ordem, minimo, maximo):
+    """Testa uma lista de corredores. Devolve (razão, pedidos, corredores) ou None se não der."""
+    escolhidos, total = escolher_pedidos(pedidos, corredores, lista, ordem, maximo)
+    if total < minimo or len(escolhidos) == 0:
+        return None
+    lista = tirar_corredores_sobrando(pedidos, corredores, lista, escolhidos)
+    return total / len(lista), escolhidos, lista
+
+
+def resolver(arquivo, segundos):
     inicio = time.time()
-    pedidos, corredores, lb, ub = ler_instancia(caminho)
+    pedidos, corredores, minimo, maximo = ler_instancia(arquivo)
 
+    # pedidos maiores primeiro, corredores mais cheios primeiro
     ordem = sorted(range(len(pedidos)), key=lambda p: -sum(pedidos[p].values()))
-    # corredores mais "cheios" primeiro
     ranking = sorted(range(len(corredores)), key=lambda c: -sum(corredores[c].values()))
 
-    melhor = (0, None, None)  # (razao, pedidos, corredores)
+    melhor = None  # (razão, pedidos, corredores)
 
-    def testar(cors):
-        nonlocal melhor
-        escolhidos, total = escolher_pedidos(cors, pedidos, ordem, corredores, ub)
-        if total < lb or not escolhidos:
-            return None
-        cors = corredores_necessarios(escolhidos, cors, pedidos, corredores)
-        razao = total / len(cors)
-        if razao > melhor[0]:
-            melhor = (razao, escolhidos, cors)
-        return razao
-
-    # 1) testa conjuntos de k corredores (os k mais cheios), com k crescendo
+    # Passo 1: testa com 1 corredor, 2, 3... (depois de 20, pula de 15% em 15%)
     k = 1
-    while k <= len(ranking) and time.time() - inicio < limite_s * 0.5:
-        testar(ranking[:k])
-        k = k + 1 if k < 20 else int(k * 1.15) + 1
-    testar(ranking)  # todos os corredores (garante achar algo factível)
+    while k <= len(ranking) and time.time() - inicio < segundos / 2:
+        resultado = avaliar(pedidos, corredores, ranking[:k], ordem, minimo, maximo)
+        if resultado is not None and (melhor is None or resultado[0] > melhor[0]):
+            melhor = resultado
+        if k < 20:
+            k = k + 1
+        else:
+            k = int(k * 1.15) + 1
 
-    # 2) busca local: tenta tirar um corredor ou trocar por outro de fora
-    if melhor[1] is not None:
-        atual = list(melhor[2])
-        while time.time() - inicio < limite_s:
-            melhorou = False
-            for c in list(atual):
-                if time.time() - inicio >= limite_s:
-                    break
-                if len(atual) > 1:
-                    r = testar([x for x in atual if x != c])
-                    if r is not None and r >= melhor[0] and len(melhor[2]) < len(atual):
-                        atual = list(melhor[2])
-                        melhorou = True
-                        break
-            if not melhorou:
+    # garante uma resposta: tenta usar todos os corredores
+    resultado = avaliar(pedidos, corredores, ranking, ordem, minimo, maximo)
+    if resultado is not None and (melhor is None or resultado[0] > melhor[0]):
+        melhor = resultado
+
+    if melhor is None:
+        return None
+
+    # Passo 2: tenta tirar um corredor de cada vez e ver se melhora
+    mudou = True
+    while mudou and time.time() - inicio < segundos:
+        mudou = False
+        for c in list(melhor[2]):
+            if len(melhor[2]) == 1 or time.time() - inicio > segundos:
+                break
+            sem_c = [x for x in melhor[2] if x != c]
+            resultado = avaliar(pedidos, corredores, sem_c, ordem, minimo, maximo)
+            if resultado is not None and resultado[0] >= melhor[0] and len(resultado[2]) < len(melhor[2]):
+                melhor = resultado
+                mudou = True
                 break
 
     return melhor
 
 
-def salvar(melhor, saida):
-    _, escolhidos, cors = melhor
-    os.makedirs(os.path.dirname(saida) or ".", exist_ok=True)
-    with open(saida, "w") as f:
-        f.write(f"{len(escolhidos)}\n")
-        f.writelines(f"{p}\n" for p in escolhidos)
-        f.write(f"{len(cors)}\n")
-        f.writelines(f"{c}\n" for c in cors)
+def salvar(arquivo, pedidos, corredores):
+    """Grava no formato do checker: qtd de pedidos, os pedidos, qtd de corredores, os corredores."""
+    pasta = os.path.dirname(arquivo)
+    if pasta != "":
+        os.makedirs(pasta, exist_ok=True)
+    f = open(arquivo, "w")
+    f.write(str(len(pedidos)) + "\n")
+    for p in pedidos:
+        f.write(str(p) + "\n")
+    f.write(str(len(corredores)) + "\n")
+    for c in corredores:
+        f.write(str(c) + "\n")
+    f.close()
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        sys.exit("Uso: python src/solver.py <instancia> <saida> [segundos]")
-    limite = float(sys.argv[3]) if len(sys.argv) > 3 else 10
-    resultado = resolver(sys.argv[1], limite)
-    if resultado[1] is None:
-        sys.exit("Não achei solução factível.")
-    salvar(resultado, sys.argv[2])
-    print(f"Razão (itens / corredores): {resultado[0]:.4f}")
+        print("Uso: python src/solver.py <instancia> <saida> [segundos]")
+        sys.exit(1)
+
+    segundos = 10
+    if len(sys.argv) > 3:
+        segundos = float(sys.argv[3])
+
+    melhor = resolver(sys.argv[1], segundos)
+    if melhor is None:
+        print("Não achei solução válida.")
+        sys.exit(1)
+
+    razao, pedidos, corredores = melhor
+    salvar(sys.argv[2], pedidos, corredores)
+    print("Itens por corredor:", round(razao, 4))
