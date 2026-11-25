@@ -19,3 +19,46 @@ challenge-sbpo-2025-apa/
 ├── requirements.txt  # Dependências Python
 └── README.md         # Documentação do projeto
 ```
+
+## ▶️ Como rodar
+
+> [!NOTE]
+> Precisa de **Python 3** e **git**. O `checker.py` usa `numpy`, que já vem no `requirements.txt`.
+
+### 1. Preparar o ambiente
+
+```bash
+git clone https://github.com/JulielenArnoud/challenge-sbpo-2025-apa
+cd challenge-sbpo-2025-apa
+git checkout dev
+pip install -r requirements.txt
+```
+
+### 2. Resolver e validar uma instância
+
+```bash
+python src/solver.py datasets/a/instance_0001.txt solucoes/a/instance_0001.txt 5
+python checker.py datasets/a/instance_0001.txt solucoes/a/instance_0001.txt
+```
+
+O checker deve imprimir `Is solution feasible: True` e o valor da função objetivo. O `5` no final é o tempo limite do solver, em segundos.
+
+### 3. Rodar todas as instâncias
+
+```bash
+python scripts/avaliar.py --cmd "python src/solver.py {instancia} {solucao} 5"
+```
+
+A tabela com o gap em relação ao melhor valor conhecido é salva em `resultados/`.
+
+> [!TIP]
+> Para testar só um conjunto, acrescente `--subconjunto a` (ou `b`, `x`). Para avaliar soluções que já existem, sem rodar o solver de novo, use apenas `python scripts/avaliar.py`.
+
+## 🧰 Comandos úteis
+
+| O que fazer | Comando |
+|---|---|
+| Resolver uma instância | `python src/solver.py <instância> <saída> [segundos]` |
+| Validar uma solução | `python checker.py <instância> <solução>` |
+| Avaliar todas | `python scripts/avaliar.py --cmd "python src/solver.py {instancia} {solucao} 5"` |
+| Só um conjunto | `python scripts/avaliar.py --subconjunto a` |
