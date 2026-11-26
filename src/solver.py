@@ -17,28 +17,51 @@ POOL_SIZE = 80  # quantos corredores candidatos a gente considera
 
 
 def read_instance(path):
-    """Lê o arquivo. Cada pedido e cada corredor vira um dicionário {item: quantidade}."""
-    lines = open(path).read().split("\n")
-    n_orders, n_items, n_aisles = map(int, lines[0].split())
+    """Lê e valida uma instância no formato oficial."""
+    try:
+        with open(path, encoding="utf-8-sig") as file:
+            lines = [line.split() for line in file if line.strip()]
+    except OSError as exc:
+        raise ValueError(f"Não foi possível ler a instância {path}: {exc}") from exc
 
-    def read_line(text):
-        numbers = list(map(int, text.split()))
-        result = {}
-        for i in range(numbers[0]):
-            item = numbers[1 + 2 * i]
-            amount = numbers[2 + 2 * i]
-            result[item] = amount
-        return result
+    if not lines or len(lines[0]) != 3:
+        raise ValueError("A primeira linha deve conter pedidos, itens e corredores.")
+    try:
+        n_orders, n_items, n_aisles = map(int, lines[0])
+    except ValueError as exc:
+        raise ValueError("Dimensões da instância devem ser inteiros.") from exc
+    if min(n_orders, n_items, n_aisles) <= 0:
+        raise ValueError("A instância deve ter pedidos, itens e corredores positivos.")
+    expected = 1 + n_orders + n_aisles + 1
+    if len(lines) != expected:
+        raise ValueError(f"Esperadas {expected} linhas não vazias; encontradas {len(lines)}.")
 
-    orders = []
-    for i in range(n_orders):
-        orders.append(read_line(lines[1 + i]))
+    def read_line(tokens, label):
+        try:
+            count = int(tokens[0])
+            if count < 0 or len(tokens) != 1 + 2 * count:
+                raise ValueError
+            result = {}
+            for k in range(count):
+                item, amount = int(tokens[1 + 2*k]), int(tokens[2 + 2*k])
+                if not 0 <= item < n_items or amount <= 0 or item in result:
+                    raise ValueError
+                result[item] = amount
+            return result
+        except (ValueError, IndexError) as exc:
+            raise ValueError(f"Linha inválida para {label}: {' '.join(tokens)}") from exc
 
-    aisles = []
-    for i in range(n_aisles):
-        aisles.append(read_line(lines[1 + n_orders + i]))
-
-    lb, ub = map(int, lines[1 + n_orders + n_aisles].split())
+    orders = [read_line(lines[1+i], f"pedido {i}") for i in range(n_orders)]
+    offset = 1 + n_orders
+    aisles = [read_line(lines[offset+i], f"corredor {i}") for i in range(n_aisles)]
+    try:
+        if len(lines[-1]) != 2:
+            raise ValueError
+        lb, ub = map(int, lines[-1])
+        if lb <= 0 or ub < lb:
+            raise ValueError
+    except ValueError as exc:
+        raise ValueError("Limites da wave inválidos; esperado 0 < LB <= UB.") from exc
     return orders, aisles, lb, ub
 
 
@@ -296,14 +319,13 @@ def save(path, picked, chosen):
     folder = os.path.dirname(path)
     if folder != "":
         os.makedirs(folder, exist_ok=True)
-    f = open(path, "w")
-    f.write(str(len(picked)) + "\n")
-    for o in picked:
-        f.write(str(o) + "\n")
-    f.write(str(len(chosen)) + "\n")
-    for a in chosen:
-        f.write(str(a) + "\n")
-    f.close()
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(f"{len(picked)}\n")
+        for o in picked:
+            f.write(f"{o}\n")
+        f.write(f"{len(chosen)}\n")
+        for a in chosen:
+            f.write(f"{a}\n")
 
 
 if __name__ == "__main__":
@@ -311,11 +333,14 @@ if __name__ == "__main__":
         print("Uso: python src/solver.py <instance> <output> [seconds]")
         sys.exit(1)
 
-    seconds = 10
-    if len(sys.argv) > 3:
-        seconds = float(sys.argv[3])
-
-    answer = solve(sys.argv[1], seconds)
+    try:
+        seconds = float(sys.argv[3]) if len(sys.argv) > 3 else 10.0
+        if seconds <= 0:
+            raise ValueError("O limite de tempo deve ser positivo.")
+        answer = solve(sys.argv[1], seconds)
+    except (ValueError, OSError) as exc:
+        print(f"Erro na entrada ou execução: {exc}", file=sys.stderr)
+        sys.exit(2)
     if answer is None:
         print("Não achei solução válida.")
         sys.exit(1)
@@ -323,4 +348,4 @@ if __name__ == "__main__":
     ratio, picked, chosen = answer
     save(sys.argv[2], picked, chosen)
     print("Itens por corredor:", round(ratio, 4))
-    
+

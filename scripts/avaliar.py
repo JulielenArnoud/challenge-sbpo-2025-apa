@@ -115,10 +115,16 @@ def main():
 
         if args.cmd:
             solucao.parent.mkdir(parents=True, exist_ok=True)
+            # Evita validar uma resposta antiga se o solver falhar ou expirar.
+            solucao.unlink(missing_ok=True)
             comando = args.cmd.format(instancia=str(inst), solucao=str(solucao))
             ini = time.time()
+            codigo_solver = None
             try:
-                subprocess.run(comando, shell=True, timeout=args.timeout, capture_output=True)
+                proc_solver = subprocess.run(
+                    comando, shell=True, timeout=args.timeout, capture_output=True, text=True
+                )
+                codigo_solver = proc_solver.returncode
             except subprocess.TimeoutExpired:
                 print(f"[timeout] {nome}")
             tempo = round(time.time() - ini, 2)
@@ -127,7 +133,10 @@ def main():
             if achada is not None:
                 solucao = achada
 
-        if not solucao.exists():
+        if args.cmd and codigo_solver != 0:
+            factivel, objetivo = False, 0.0
+            obs = "timeout" if codigo_solver is None else f"solver saiu com código {codigo_solver}"
+        elif not solucao.exists():
             factivel, objetivo, obs = False, 0.0, "sem solução"
         else:
             proc = subprocess.run(
