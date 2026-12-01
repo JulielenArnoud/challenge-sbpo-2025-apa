@@ -29,6 +29,7 @@ NUM = r"[-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?"
 
 
 def achar_instancias(pasta, subconjunto):
+    """Lista as instâncias da pasta, filtrando pelo subconjunto quando informado."""
     base = Path(pasta)
     if subconjunto:
         base = base / subconjunto
@@ -50,6 +51,7 @@ def achar_solucao(pasta_sol, instancia, pasta_inst):
 
 
 def para_float(texto):
+    """Converte um número escrito com vírgula ou ponto decimal."""
     return float(texto.replace(",", "."))
 
 
@@ -89,6 +91,7 @@ def carregar_melhores(caminho):
 
 
 def main():
+    """Avalia as soluções, compara os objetivos com as referências e grava o relatório em CSV."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--instancias", default="datasets")
     ap.add_argument("--subconjunto", default=None, help="ex.: a, b ou x")

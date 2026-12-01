@@ -13,7 +13,7 @@ import random
 import sys
 import time
 
-POOL_SIZE = 80  # quantos corredores candidatos a gente considera
+POOL_SIZE = 140  # quantos corredores candidatos a gente considera
 
 
 def read_instance(path):
@@ -37,6 +37,7 @@ def read_instance(path):
         raise ValueError(f"Esperadas {expected} linhas não vazias; encontradas {len(lines)}.")
 
     def read_line(tokens, label):
+        """Valida os pares de item e quantidade de um pedido ou corredor."""
         try:
             count = int(tokens[0])
             if count < 0 or len(tokens) != 1 + 2 * count:
@@ -58,10 +59,10 @@ def read_instance(path):
         if len(lines[-1]) != 2:
             raise ValueError
         lb, ub = map(int, lines[-1])
-        if lb <= 0 or ub < lb:
+        if lb < 0 or ub < lb:
             raise ValueError
     except ValueError as exc:
-        raise ValueError("Limites da wave inválidos; esperado 0 < LB <= UB.") from exc
+        raise ValueError("Limites da wave inválidos; esperado 0 <= LB <= UB.") from exc
     return orders, aisles, lb, ub
 
 
@@ -125,6 +126,7 @@ class Problem:
     """Guarda os dados da instância e sabe avaliar um conjunto de corredores."""
 
     def __init__(self, path):
+        """Carrega a instância e ordena os pedidos e corredores para a busca."""
         self.orders, self.aisles, self.lb, self.ub = read_instance(path)
 
         # pedidos maiores primeiro
@@ -251,6 +253,7 @@ def improve(problem, start, candidates, deadline):
 
 
 def solve(path, seconds):
+    """Busca uma onda dentro do tempo disponível e devolve a melhor solução factível encontrada."""
     start_time = time.time()
     problem = Problem(path)
     ranking = problem.aisle_ranking
