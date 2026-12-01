@@ -23,7 +23,12 @@ challenge-sbpo-2025-apa/
 ## ▶️ Como rodar
 
 > [!NOTE]
-> Precisa de **Python 3** e **git**. O `checker.py` usa `numpy`, que já vem no `requirements.txt`.
+> Para execução deste repositório necessita das seguintes ferramentas que já vem definidas no `requirements.txt`.  
+| Nome | versão|
+|---|--|
+|python | 3.15.3|
+|git| 2.43.0|
+|numpy|2.5.5|
 
 ### 1. Preparar o ambiente
 
