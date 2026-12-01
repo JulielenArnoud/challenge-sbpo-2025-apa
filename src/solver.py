@@ -13,7 +13,7 @@ import random
 import sys
 import time
 
-POOL_SIZE = 140  # quantos corredores candidatos a gente considera
+POOL_SIZE = 80  # quantos corredores candidatos a gente considera
 
 
 def read_instance(path):
