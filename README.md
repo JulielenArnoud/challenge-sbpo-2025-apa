@@ -3,7 +3,7 @@
 Repositório dedicado à resolução do desafio de otimização de *Wave Order Picking* (inspirado no SBPO 2025) para a disciplina de **Análise e Projeto de Algoritmos (APA)** da Universidade Federal do Pampa (UNIPAMPA).
 
 ## 📋 Sobre o Projeto
-O objetivo deste projeto é desenvolver um algoritmo eficiente para o problema de agrupamento e roteamento de pedidos (*Wave Order Picking*), garantindo a viabilidade das soluções através do validador oficial (`checker.py`) e otimizando o desempenho computacional.
+O objetivo deste projeto é resolver o problema de *Wave Order Picking*: escolher um conjunto de pedidos (a onda) e os corredores do armazém de onde os itens serão coletados, de modo a **maximizar o número de itens coletados por corredor visitado**. A onda precisa respeitar um tamanho mínimo e máximo de itens, e os corredores visitados precisam ter estoque para tudo o que foi pedido. Todas as soluções são validadas com o `checker.py` oficial.
 
 ## 🗂️ Estrutura do Repositório
 ```text
@@ -12,18 +12,27 @@ challenge-sbpo-2025-apa/
 ├── datasets/         # Instâncias de teste (.txt), divididas em a, b e x
 ├── docs/             # Descrição do problema e regras do desafio (PT e ES)
 ├── results/          # Resultados oficiais das fases do desafio (PDF)
+├── resultados/       # Tabelas geradas pelo avaliar.py (gap por instância)
 ├── scripts/          # Scripts auxiliares (avaliar.py: avaliação em lote com o checker)
 ├── solucoes/         # Soluções geradas pelo nosso algoritmo
-├── src/              # Código-fonte (parser, solver, etc.)
+├── src/              # Código-fonte (solver.py)
 ├── checker.py        # Validador oficial de soluções
 ├── requirements.txt  # Dependências Python
 └── README.md         # Documentação do projeto
 ```
 
-## ▶️ Como rodar
+## 💡 Como funciona
 
-> [!NOTE]
-> Precisa de **Python 3** e **git**. O `checker.py` usa `numpy`, que já vem no `requirements.txt`.
+Descobrimos que, com os corredores definidos, escolher os pedidos é simples: pegamos os maiores que ainda cabem. O difícil é escolher **quais corredores** visitar. Por isso o solver se concentra nisso, em quatro passos:
+
+1. **Ranquear:** cada corredor ganha uma nota pelo quanto ajuda a atender a demanda.
+2. **Construir:** coloca um corredor por vez, sempre o que mais aumenta os itens coletados.
+3. **Melhorar:** tenta tirar, colocar ou trocar corredores enquanto a razão itens/corredores sobe.
+4. **Chacoalhar:** mexe aleatoriamente na melhor solução e tenta melhorar de novo, até acabar o tempo.
+
+Para ser rápido, a busca considera só os 80 corredores mais bem ranqueados. Testamos 60, 80, 100, 120 e 140, e 80 deu o menor gap médio.
+
+## ▶️ Como rodar
 
 ### 1. Preparar o ambiente
 
