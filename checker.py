@@ -2,12 +2,14 @@ import numpy as np
 
 class WaveOrderPicking:
     def __init__(self):
+        """Prepara os campos que receberão os dados da instância."""
         self.orders = None
         self.aisles = None
         self.wave_size_lb = None
         self.wave_size_ub = None
 
     def read_input(self, input_file_path):
+        """Lê os pedidos, os estoques dos corredores e os limites da onda."""
         with open(input_file_path, 'r') as file:
             lines = file.readlines()
             first_line = lines[0].strip().split()
@@ -35,6 +37,7 @@ class WaveOrderPicking:
             self.wave_size_ub = int(bounds[1])
 
     def read_output(self, output_file_path):
+        """Lê os índices de pedidos e corredores da solução e remove repetições."""
         with open(output_file_path, 'r') as file:
             lines = file.readlines()
             num_orders = int(lines[0].strip())
@@ -47,6 +50,7 @@ class WaveOrderPicking:
         return selected_orders, visited_aisles
 
     def is_solution_feasible(self, selected_orders, visited_aisles):
+        """Verifica os limites da onda e se há estoque suficiente de cada item solicitado."""
         total_units_picked = 0
         for order in selected_orders:
             total_units_picked += np.sum(list(self.orders[order].values()))
@@ -70,6 +74,7 @@ class WaveOrderPicking:
         return True
 
     def compute_objective_function(self, selected_orders, visited_aisles):
+        """Divide o total de unidades pedidas pelo número de corredores visitados."""
         total_units_picked = 0
 
         # Calculate total units picked
